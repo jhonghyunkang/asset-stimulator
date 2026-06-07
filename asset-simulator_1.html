@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>종합 자산 관리 시뮬레이터</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --surface2: #f1efe8;
+    --border: rgba(0,0,0,0.10);
+    --border2: rgba(0,0,0,0.18);
+    --text: #1a1a18;
+    --text2: #5f5e5a;
+    --text3: #888780;
+    --blue: #185fa5;
+    --blue-bg: #e6f1fb;
+    --blue-text: #0c447c;
+    --green: #3b6d11;
+    --green-bg: #eaf3de;
+    --green-text: #27500a;
+    --red: #a32d2d;
+    --red-bg: #fcebeb;
+    --red-text: #791f1f;
+    --amber: #854f0b;
+    --amber-bg: #faeeda;
+    --amber-text: #633806;
+    --radius: 10px;
+    --radius-sm: 7px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1a1a18;
+      --surface: #242422;
+      --surface2: #2c2c2a;
+      --border: rgba(255,255,255,0.10);
+      --border2: rgba(255,255,255,0.18);
+      --text: #efefec;
+      --text2: #b4b2a9;
+      --text3: #888780;
+      --blue: #85b7eb;
+      --blue-bg: #042c53;
+      --blue-text: #b5d4f4;
+      --green: #97c459;
+      --green-bg: #173404;
+      --green-text: #c0dd97;
+      --red: #f09595;
+      --red-bg: #501313;
+      --red-text: #f7c1c1;
+      --amber: #ef9f27;
+      --amber-bg: #412402;
+      --amber-text: #fac775;
+    }
+  }
+
+  body {
+    font-family: -apple-system, 'Pretendard', 'Apple SD Gothic Neo', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  header {
+    background: var(--surface);
+    border-bottom: 0.5px solid var(--border);
+    padding: 1.25rem 2rem;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+  header h1 { font-size: 17px; font-weight: 600; color: var(--text); }
+  header p { font-size: 13px; color: var(--text2); }
+  .header-badge {
+    margin-left: auto;
+    font-size: 12px;
+    padding: 4px 12px;
+    border-radius: 99px;
+    background: var(--blue-bg);
+    color: var(--blue-text);
+    font-weight: 500;
+  }
+
+  main { max-width: 1100px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+
+  .section-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text3);
+    margin-bottom: 12px;
+    margin-top: 2.5rem;
+  }
+  .section-label:first-child { margin-top: 0; }
+
+  /* Cards */
+  .cards-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 10px; margin-bottom: 1.5rem; }
+  .card {
+    background: var(--surface2);
+    border-radius: var(--radius-sm);
+    padding: 14px 16px;
+    border: 0.5px solid var(--border);
+  }
+  .card.blue { background: var(--blue-bg); border-color: var(--blue); }
+  .card.green { background: var(--green-bg); border-color: var(--green); }
+  .card.red { background: var(--red-bg); border-color: var(--red); }
+  .card-label { font-size: 12px; color: var(--text2); margin-bottom: 5px; }
+  .card.blue .card-label { color: var(--blue-text); }
+  .card.green .card-label { color: var(--green-text); }
+  .card.red .card-label { color: var(--red-text); }
+  .card-value { font-size: 20px; font-weight: 600; color: var(--text); }
+  .card.blue .card-value { color: var(--blue-text); }
+  .card.green .card-value { color: var(--green-text); }
+  .card.red .card-value { color: var(--red-text); }
+  .card-sub { font-size: 11px; color: var(--text3); margin-top: 3px; }
+
+  /* Chart containers */
+  .chart-panel {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.25rem;
+    margin-bottom: 1rem;
+  }
+  .chart-panel-title { font-size: 13px; font-weight: 500; color: var(--text2); margin-bottom: 1rem; }
+  .chart-wrap { position: relative; width: 100%; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; }
+  @media (max-width: 600px) { .two-col { grid-template-columns: 1fr; } }
+
+  /* Legend */
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 1rem; font-size: 12px; color: var(--text2); }
+  .legend-item { display: flex; align-items: center; gap: 5px; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+
+  /* Controls */
+  .controls-panel {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.25rem;
+    margin-bottom: 1rem;
+  }
+  .controls-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+  @media (max-width: 600px) { .controls-grid { grid-template-columns: 1fr; } }
+  .ctrl-label { font-size: 13px; color: var(--text2); margin-bottom: 8px; }
+  .ctrl-row { display: flex; align-items: center; gap: 10px; }
+  .ctrl-row input[type=range] { flex: 1; accent-color: var(--blue); }
+  .ctrl-val { font-size: 14px; font-weight: 500; color: var(--text); min-width: 72px; text-align: right; }
+
+  /* Scenario tabs */
+  .tab-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 1rem; }
+  .tab {
+    padding: 6px 14px;
+    border-radius: 99px;
+    font-size: 13px;
+    border: 0.5px solid var(--border2);
+    background: transparent;
+    color: var(--text2);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .tab:hover { background: var(--surface2); }
+  .tab.active { background: var(--surface); border-color: var(--border2); color: var(--text); font-weight: 500; box-shadow: 0 0 0 1px var(--border2); }
+
+  /* Info box */
+  .info-box {
+    background: var(--blue-bg);
+    border-left: 3px solid var(--blue);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    padding: 12px 16px;
+    margin-bottom: 1rem;
+    font-size: 13px;
+    color: var(--blue-text);
+    line-height: 1.7;
+  }
+
+  /* Divider */
+  hr { border: none; border-top: 0.5px solid var(--border); margin: 2rem 0; }
+
+  /* Table */
+  .table-wrap { overflow-x: auto; background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { padding: 10px 12px; text-align: right; font-weight: 500; font-size: 11.5px; color: var(--text2); border-bottom: 0.5px solid var(--border2); background: var(--surface2); white-space: nowrap; }
+  th:first-child { text-align: left; }
+  td { padding: 8px 12px; text-align: right; border-bottom: 0.5px solid var(--border); color: var(--text); white-space: nowrap; }
+  td:first-child { text-align: left; color: var(--text2); font-weight: 500; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--surface2); }
+  .badge {
+    display: inline-block;
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 99px;
+    font-weight: 500;
+  }
+  .badge-green { background: var(--green-bg); color: var(--green-text); }
+  .badge-blue { background: var(--blue-bg); color: var(--blue-text); }
+  .badge-red { background: var(--red-bg); color: var(--red-text); }
+
+  /* Config panel */
+  .config-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-bottom: 1rem; }
+  .config-section {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1rem 1.25rem;
+  }
+  .config-section h3 { font-size: 13px; font-weight: 600; color: var(--text2); margin-bottom: 10px; }
+  .config-row { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; border-bottom: 0.5px solid var(--border); font-size: 13px; gap: 8px; }
+  .config-row:last-child { border-bottom: none; }
+  .config-key { color: var(--text2); }
+  .config-input {
+    width: 120px;
+    text-align: right;
+    padding: 3px 7px;
+    border: 0.5px solid var(--border2);
+    border-radius: 5px;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 13px;
+    font-family: inherit;
+  }
+  .recalc-btn {
+    width: 100%;
+    padding: 10px;
+    margin-top: 1rem;
+    border: 0.5px solid var(--border2);
+    border-radius: var(--radius-sm);
+    background: var(--blue-bg);
+    color: var(--blue-text);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .recalc-btn:hover { box-shadow: 0 0 0 2px var(--blue); }
+
+  footer {
+    text-align: center;
+    padding: 2rem;
+    font-size: 12px;
+    color: var(--text3);
+    border-top: 0.5px solid var(--border);
+    margin-top: 2rem;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>종합 자산 관리 시뮬레이터</h1>
+    <p>부동산 매매 · 대출 상환 · 투자 포트폴리오 수익률 통합 분석</p>
+  </div>
+  <span class="header-badge">Beta v1.0</span>
+</header>
+
+<main>
+
+<!-- ===== 설정값 편집 ===== -->
+<p class="section-label">기본 데이터 설정 (직접 수정 가능)</p>
+<div class="config-grid">
+  <div class="config-section">
+    <h3>부동산 거래</h3>
+    <div class="config-row"><span class="config-key">매도 가격</span><input class="config-input" id="cfg-sale" value="434000000" type="number"></div>
+    <div class="config-row"><span class="config-key">매수 가격</span><input class="config-input" id="cfg-buy" value="885000000" type="number"></div>
+  </div>
+  <div class="config-section">
+    <h3>보유 자산 및 소득</h3>
+    <div class="config-row"><span class="config-key">보유 현금</span><input class="config-input" id="cfg-cash" value="92000000" type="number"></div>
+    <div class="config-row"><span class="config-key">보유 주식</span><input class="config-input" id="cfg-stocks" value="120000000" type="number"></div>
+    <div class="config-row"><span class="config-key">연금저축</span><input class="config-input" id="cfg-pension" value="176000000" type="number"></div>
+    <div class="config-row"><span class="config-key">월 실수령액</span><input class="config-input" id="cfg-income" value="6200000" type="number"></div>
+  </div>
+  <div class="config-section">
+    <h3>주담대 조건</h3>
+    <div class="config-row"><span class="config-key">원금</span><input class="config-input" id="cfg-mloan" value="360000000" type="number"></div>
+    <div class="config-row"><span class="config-key">연 금리 (%)</span><input class="config-input" id="cfg-mrate" value="4" type="number" step="0.1"></div>
+    <div class="config-row"><span class="config-key">기간 (년)</span><input class="config-input" id="cfg-mterm" value="30" type="number"></div>
+  </div>
+  <div class="config-section">
+    <h3>부모님 대출 · 부대비용</h3>
+    <div class="config-row"><span class="config-key">부모님 원금</span><input class="config-input" id="cfg-ploan" value="100000000" type="number"></div>
+    <div class="config-row"><span class="config-key">연 금리 (%)</span><input class="config-input" id="cfg-prate" value="3" type="number" step="0.1"></div>
+    <div class="config-row"><span class="config-key">기간 (년)</span><input class="config-input" id="cfg-pterm" value="10" type="number"></div>
+    <div class="config-row"><span class="config-key">중개보수</span><input class="config-input" id="cfg-broker" value="6000000" type="number"></div>
+    <div class="config-row"><span class="config-key">리모델링</span><input class="config-input" id="cfg-remodel" value="90000000" type="number"></div>
+    <div class="config-row"><span class="config-key">세금</span><input class="config-input" id="cfg-tax" value="30000000" type="number"></div>
+    <div class="config-row"><span class="config-key">이사 비용</span><input class="config-input" id="cfg-move" value="2000000" type="number"></div>
+  </div>
+</div>
+<button class="recalc-btn" onclick="recalcAll()">▶ 변경사항 적용 및 재계산</button>
+
+<hr>
+
+<!-- ===== 자산 요약 ===== -->
+<p class="section-label">자산 거래 요약</p>
+<div class="cards-row" id="summary-cards"></div>
+
+<hr>
+
+<!-- ===== 자금 흐름 ===== -->
+<p class="section-label">자금 조달 및 지출 구성</p>
+<div class="two-col">
+  <div class="chart-panel">
+    <div class="chart-panel-title">자금 조달 원천</div>
+    <div class="legend" id="inflow-legend"></div>
+    <div class="chart-wrap" style="height:220px;"><canvas id="inflow-chart" role="img" aria-label="자금 조달 원천 도넛 차트"></canvas></div>
+  </div>
+  <div class="chart-panel">
+    <div class="chart-panel-title">자금 지출 항목</div>
+    <div class="legend" id="outflow-legend"></div>
+    <div class="chart-wrap" style="height:220px;"><canvas id="outflow-chart" role="img" aria-label="자금 지출 항목 도넛 차트"></canvas></div>
+  </div>
+</div>
+
+<hr>
+
+<!-- ===== 대출 상환 ===== -->
+<p class="section-label">월 대출 상환 부담 분석</p>
+<div class="cards-row" id="loan-cards"></div>
+<div class="chart-panel">
+  <div class="chart-panel-title">연도별 대출 잔액 추이</div>
+  <div class="legend">
+    <span class="legend-item"><span class="legend-dot" style="background:#378ADD"></span>주담대 잔액</span>
+    <span class="legend-item"><span class="legend-dot" style="background:#D4537E"></span>부모님 대출 잔액</span>
+  </div>
+  <div class="chart-wrap" style="height:280px;"><canvas id="repayment-chart" role="img" aria-label="연도별 대출 잔액 추이 차트"></canvas></div>
+</div>
+
+<hr>
+
+<!-- ===== 투자 시뮬레이션 ===== -->
+<p class="section-label">투자 시뮬레이션 — 수익률 시나리오</p>
+<div class="info-box" id="info-seed"></div>
+
+<div class="controls-panel">
+  <div style="font-size:12px;font-weight:600;color:var(--text3);letter-spacing:0.06em;text-transform:uppercase;margin-bottom:14px;">투자 시뮬레이션 조건</div>
+  <div class="controls-grid">
+    <div>
+      <div class="ctrl-label">투자 기간</div>
+      <div class="ctrl-row">
+        <input type="range" id="inv-years" min="5" max="30" step="1" value="20">
+        <span class="ctrl-val"><span id="inv-years-out">20</span>년</span>
+      </div>
+    </div>
+    <div>
+      <div class="ctrl-label">월 추가 투자 금액</div>
+      <div class="ctrl-row">
+        <input type="range" id="monthly-invest" min="0" max="3000000" step="100000" value="500000">
+        <span class="ctrl-val"><span id="monthly-invest-out">50</span>만원</span>
+      </div>
+    </div>
+  </div>
+  <div style="border-top:0.5px solid var(--border);margin:14px 0;"></div>
+  <div style="font-size:12px;font-weight:600;color:var(--text3);letter-spacing:0.06em;text-transform:uppercase;margin-bottom:14px;">월 실수령액 및 소득 성장 조건</div>
+  <div class="controls-grid">
+    <div>
+      <div class="ctrl-label">월 실수령액 <span style="font-size:11px;color:var(--text3)">(초기값 — 상승률 별도 적용)</span></div>
+      <div class="ctrl-row">
+        <input type="range" id="sl-income" min="2000000" max="15000000" step="100000" value="6200000">
+        <span class="ctrl-val"><span id="sl-income-out">620</span>만원</span>
+      </div>
+    </div>
+    <div>
+      <div class="ctrl-label">연 소득 상승률 <span style="font-size:11px;color:var(--text3)">(매년 복리 적용)</span></div>
+      <div class="ctrl-row">
+        <input type="range" id="sl-income-growth" min="0" max="10" step="0.5" value="3">
+        <span class="ctrl-val"><span id="sl-income-growth-out">3.0</span>%</span>
+      </div>
+    </div>
+  </div>
+  <div style="margin-top:12px;padding:10px 14px;background:var(--surface2);border-radius:var(--radius-sm);font-size:12px;color:var(--text2);line-height:1.7;" id="income-preview-box">
+    소득 시뮬레이션 미리보기가 여기 표시됩니다.
+  </div>
+</div>
+
+<div class="tab-row" id="scenario-tabs">
+  <button class="tab active" data-tab="all">전체 비교</button>
+  <button class="tab" data-tab="0">보수 (3%)</button>
+  <button class="tab" data-tab="1">중립 (5%)</button>
+  <button class="tab" data-tab="2">공격 (8%)</button>
+  <button class="tab" data-tab="3">낙관 (12%)</button>
+</div>
+
+<div class="chart-panel">
+  <div class="chart-panel-title">시나리오별 투자 자산 성장</div>
+  <div class="legend">
+    <span class="legend-item"><span class="legend-dot" style="background:#378ADD"></span>보수 3%</span>
+    <span class="legend-item"><span class="legend-dot" style="background:#1D9E75"></span>중립 5%</span>
+    <span class="legend-item"><span class="legend-dot" style="background:#BA7517"></span>공격 8%</span>
+    <span class="legend-item"><span class="legend-dot" style="background:#D85A30"></span>낙관 12%</span>
+  </div>
+  <div class="chart-wrap" style="height:300px;"><canvas id="investment-chart" role="img" aria-label="시나리오별 투자 자산 성장 차트"></canvas></div>
+</div>
+
+<hr>
+
+<!-- ===== 체감 부담 ===== -->
+<p class="section-label">월 실수령액 대비 체감 부담 분석</p>
+<div class="cards-row" id="burden-cards"></div>
+<div class="chart-panel">
+  <div class="chart-panel-title">대출 상환 부담률 vs 투자 월수익 (연 5% 기준)</div>
+  <div class="legend">
+    <span class="legend-item"><span class="legend-dot" style="background:#378ADD"></span>월 상환 부담률(%)</span>
+    <span class="legend-item"><span class="legend-dot" style="background:#1D9E75"></span>투자 월수익 만원 (5%)</span>
+  </div>
+  <div class="chart-wrap" style="height:280px;"><canvas id="burden-chart" role="img" aria-label="부담률 대비 투자 월수익 차트"></canvas></div>
+</div>
+
+<hr>
+
+<!-- ===== 연도별 테이블 ===== -->
+<p class="section-label">연도별 종합 현황 테이블</p>
+<div class="table-wrap">
+  <table id="detail-table">
+    <thead>
+      <tr>
+        <th>연도</th>
+        <th>월 실수령액</th>
+        <th>주담대 잔액</th>
+        <th>부모님 잔액</th>
+        <th>월 상환 합계</th>
+        <th>소득 대비 부담</th>
+        <th>가처분 소득</th>
+        <th>투자 자산 (5%)</th>
+        <th>연금저축 (4%)</th>
+        <th>총 자산 합계</th>
+        <th>비고</th>
+      </tr>
+    </thead>
+    <tbody id="detail-tbody"></tbody>
+  </table>
+</div>
+
+</main>
+
+<footer>
+  이 시뮬레이터는 참고용 재무 계획 도구입니다. 실제 투자 결정 전 전문 재무 상담사와 상담을 권장합니다.
+</footer>
+
+<script>
+// ===== 설정 변수 =====
+let CFG = {};
+
+function loadCfg() {
+  CFG = {
+    SALE: +document.getElementById('cfg-sale').value,
+    BUY: +document.getElementById('cfg-buy').value,
+    CASH: +document.getElementById('cfg-cash').value,
+    STOCKS: +document.getElementById('cfg-stocks').value,
+    PENSION: +document.getElementById('cfg-pension').value,
+    INCOME: +document.getElementById('cfg-income').value,
+    INCOME_GROWTH: +document.getElementById('sl-income-growth').value / 100,
+    MLOAN: +document.getElementById('cfg-mloan').value,
+    MRATE: +document.getElementById('cfg-mrate').value / 100,
+    MTERM: +document.getElementById('cfg-mterm').value,
+    PLOAN: +document.getElementById('cfg-ploan').value,
+    PRATE: +document.getElementById('cfg-prate').value / 100,
+    PTERM: +document.getElementById('cfg-pterm').value,
+    BROKER: +document.getElementById('cfg-broker').value,
+    REMODEL: +document.getElementById('cfg-remodel').value,
+    TAX: +document.getElementById('cfg-tax').value,
+    MOVE: +document.getElementById('cfg-move').value,
+  };
+  // Sync income slider to cfg-income field value
+  const sl = document.getElementById('sl-income');
+  if (sl) { sl.value = CFG.INCOME; document.getElementById('sl-income-out').textContent = Math.round(CFG.INCOME/10000); }
+}
+
+const SCENARIOS = [
+  { label: '보수 (3%)', rate: 0.03, color: '#378ADD' },
+  { label: '중립 (5%)', rate: 0.05, color: '#1D9E75' },
+  { label: '공격 (8%)', rate: 0.08, color: '#BA7517' },
+  { label: '낙관 (12%)', rate: 0.12, color: '#D85A30' },
+];
+
+// 연도별 소득 계산 (복리 적용)
+function getIncomeAt(year) {
+  return CFG.INCOME * Math.pow(1 + CFG.INCOME_GROWTH, year);
+}
+
+function updateIncomePreview() {
+  const years = getInvYears();
+  const pts = [0, 5, 10, 15, 20, 25, 30].filter(y => y <= years);
+  const box = document.getElementById('income-preview-box');
+  if (!box) return;
+  const parts = pts.map(y => {
+    const v = getIncomeAt(y);
+    return `<strong>${y}년차</strong> ${Math.round(v/10000)}만원`;
+  });
+  const finalY = years;
+  const finalV = getIncomeAt(finalY);
+  box.innerHTML = `연 소득 상승률 <strong>${(CFG.INCOME_GROWTH*100).toFixed(1)}%</strong> 적용 시 — ${parts.join(' &nbsp;|&nbsp; ')} &nbsp; ※ ${finalY}년 후 월 실수령액: <strong style="color:var(--green)">${Math.round(finalV/10000)}만원</strong>`;
+}
+
+
+  const abs = Math.abs(v);
+  const sign = v < 0 ? '-' : '';
+  if (abs >= 100000000) return sign + (abs/100000000).toFixed(1) + '억원';
+  return sign + Math.round(abs/10000) + '만원';
+}
+function fmtM(v) { return Math.round(v/10000) + '만원'; }
+function fmtPct(v) { return (v*100).toFixed(1) + '%'; }
+
+function calcMonthlyPayment(principal, annualRate, years) {
+  const r = annualRate / 12, n = years * 12;
+  if (r === 0) return principal / n;
+  return principal * r * Math.pow(1+r,n) / (Math.pow(1+r,n)-1);
+}
+
+function getLoanBalance(principal, annualRate, years, monthElapsed) {
+  const r = annualRate / 12, n = years * 12;
+  const m = Math.min(monthElapsed, n);
+  if (r === 0) return Math.max(0, principal - principal/n*m);
+  const pmt = calcMonthlyPayment(principal, annualRate, years);
+  return Math.max(0, principal * Math.pow(1+r,m) - pmt * (Math.pow(1+r,m)-1)/r);
+}
+
+function getMonthlyPaymentAt(principal, annualRate, years, monthElapsed) {
+  if (monthElapsed >= years * 12) return 0;
+  return calcMonthlyPayment(principal, annualRate, years);
+}
+
+function computeInvestment(rate, years, seed, monthlyAdd) {
+  const r = rate / 12;
+  let v = Math.max(0, seed);
+  const results = [v];
+  for (let y = 1; y <= years; y++) {
+    for (let m = 0; m < 12; m++) v = v * (1+r) + monthlyAdd;
+    results.push(v);
+  }
+  return results;
+}
+
+function computePension(years) {
+  const r = 0.04 / 12;
+  let v = CFG.PENSION;
+  const results = [v];
+  for (let y = 1; y <= years; y++) {
+    for (let m = 0; m < 12; m++) v = v * (1+r);
+    results.push(v);
+  }
+  return results;
+}
+
+const isDark = matchMedia('(prefers-color-scheme: dark)').matches;
+const TC = isDark ? '#888' : '#666';
+const GC = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)';
+
+let charts = {};
+
+function destroyAll() {
+  Object.values(charts).forEach(c => c && c.destroy());
+  charts = {};
+}
+
+function renderSummaryCards() {
+  loadCfg();
+  const totalIn = CFG.SALE + CFG.CASH + CFG.STOCKS + CFG.PENSION + CFG.MLOAN + CFG.PLOAN;
+  const totalOut = CFG.BUY + CFG.BROKER + CFG.REMODEL + CFG.TAX + CFG.MOVE;
+  const seed = totalIn - totalOut;
+  const mp = calcMonthlyPayment(CFG.MLOAN, CFG.MRATE, CFG.MTERM);
+  const pp = calcMonthlyPayment(CFG.PLOAN, CFG.PRATE, CFG.PTERM);
+  const total = mp + pp;
+  const ratio = total / CFG.INCOME;
+
+  document.getElementById('info-seed').innerHTML =
+    `매수 후 <strong>${fmt(seed)}</strong>의 잔여 재원을 투자할 때, 연 수익률 시나리오에 따른 자산 성장과 월 대출 상환 부담 체감 변화를 분석합니다. <strong>연금저축(${fmt(CFG.PENSION)})</strong>은 별도 장기 자산으로 포함됩니다. 월 소득 상승률 <strong>${(CFG.INCOME_GROWTH*100).toFixed(1)}%</strong>가 복리 적용되어 연도별 부담률이 자동 완화됩니다.`;
+
+  const items = [
+    { label:'총 조달 자금', value:fmt(totalIn), sub:'매도+현금+주식+연금+대출', cls:'' },
+    { label:'총 지출 비용', value:fmt(totalOut), sub:'매수+부대비용', cls:'red' },
+    { label:'잔여 투자 재원', value:fmt(seed), sub:'씨드머니', cls: seed >= 0 ? 'green' : 'red' },
+    { label:'현재 월 실수령액', value:fmtM(CFG.INCOME), sub:`연 ${(CFG.INCOME_GROWTH*100).toFixed(1)}% 상승 가정`, cls:'' },
+    { label:'월 총 상환액', value:fmtM(total), sub:'주담대+부모님', cls:'blue' },
+    { label:'현재 소득 대비 부담', value:fmtPct(ratio), sub:'DTI 개념', cls: ratio > 0.4 ? 'red' : 'green' },
+  ];
+  document.getElementById('summary-cards').innerHTML = items.map(c =>
+    `<div class="card ${c.cls}"><div class="card-label">${c.label}</div><div class="card-value">${c.value}</div><div class="card-sub">${c.sub}</div></div>`
+  ).join('');
+  updateIncomePreview();
+}
+
+function renderLoanCards() {
+  const mp = calcMonthlyPayment(CFG.MLOAN, CFG.MRATE, CFG.MTERM);
+  const pp = calcMonthlyPayment(CFG.PLOAN, CFG.PRATE, CFG.PTERM);
+  const income10 = getIncomeAt(10);
+  const income20 = getIncomeAt(20);
+  const items = [
+    { label:'주담대 월 상환', value:fmtM(mp), sub:`${(CFG.MRATE*100).toFixed(1)}% / ${CFG.MTERM}년`, cls:'' },
+    { label:'부모님 월 상환', value:fmtM(pp), sub:`${(CFG.PRATE*100).toFixed(1)}% / ${CFG.PTERM}년`, cls:'' },
+    { label:'합계 상환 부담', value:fmtM(mp+pp), sub:'월 고정비용', cls:'blue' },
+    { label:'잔여 가처분 소득', value:fmtM(CFG.INCOME-mp-pp), sub:'현재 기준', cls:'green' },
+    { label:'10년 후 월 소득', value:fmtM(income10), sub:`상승률 ${(CFG.INCOME_GROWTH*100).toFixed(1)}% 적용`, cls:'' },
+    { label:'10년 후 부담률', value:fmtPct(mp / income10), sub:'부모님 완납 후 주담대만', cls: (mp/income10) < 0.25 ? 'green' : '' },
+  ];
+  document.getElementById('loan-cards').innerHTML = items.map(c =>
+    `<div class="card ${c.cls}"><div class="card-label">${c.label}</div><div class="card-value">${c.value}</div><div class="card-sub">${c.sub}</div></div>`
+  ).join('');
+}
+
+function makeDonut(id, labels, data, colors, legendId) {
+  if (charts[id]) charts[id].destroy();
+  const legend = document.getElementById(legendId);
+  if (legend) legend.innerHTML = labels.map((l,i) =>
+    `<span class="legend-item"><span class="legend-dot" style="background:${colors[i]}"></span>${l}: ${fmt(data[i])}</span>`
+  ).join('');
+  charts[id] = new Chart(document.getElementById(id), {
+    type: 'doughnut',
+    data: {
+      labels,
+      datasets: [{ data, backgroundColor: colors, borderWidth: 2, borderColor: isDark ? '#242422' : '#fff' }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: ctx => ' ' + ctx.label + ': ' + fmt(ctx.raw) } }
+      },
+      cutout: '58%'
+    }
+  });
+}
+
+function renderDonutCharts() {
+  const totalIn = CFG.SALE + CFG.CASH + CFG.STOCKS + CFG.PENSION + CFG.MLOAN + CFG.PLOAN;
+  makeDonut('inflow-chart',
+    ['매도금','현금','주식','연금저축','주담대','부모님 대출'],
+    [CFG.SALE, CFG.CASH, CFG.STOCKS, CFG.PENSION, CFG.MLOAN, CFG.PLOAN],
+    ['#378ADD','#1D9E75','#D85A30','#BA7517','#D4537E','#7F77DD'],
+    'inflow-legend'
+  );
+  makeDonut('outflow-chart',
+    ['부동산 매수','중개보수','리모델링','세금','이사 비용'],
+    [CFG.BUY, CFG.BROKER, CFG.REMODEL, CFG.TAX, CFG.MOVE],
+    ['#E24B4A','#EF9F27','#D4537E','#7F77DD','#888780'],
+    'outflow-legend'
+  );
+}
+
+function renderRepayChart() {
+  if (charts.repay) charts.repay.destroy();
+  const yrs = Array.from({length: Math.max(CFG.MTERM, CFG.PTERM)+1}, (_,i) => i);
+  charts.repay = new Chart(document.getElementById('repayment-chart'), {
+    type: 'line',
+    data: {
+      labels: yrs.map(y => y + '년'),
+      datasets: [
+        { label:'주담대 잔액', data: yrs.map(y => Math.round(getLoanBalance(CFG.MLOAN, CFG.MRATE, CFG.MTERM, y*12)/10000)), borderColor:'#378ADD', backgroundColor:'rgba(55,138,221,0.07)', tension:0.3, fill:true, pointRadius:2 },
+        { label:'부모님 잔액', data: yrs.map(y => Math.round(getLoanBalance(CFG.PLOAN, CFG.PRATE, CFG.PTERM, y*12)/10000)), borderColor:'#D4537E', backgroundColor:'rgba(212,83,126,0.07)', tension:0.3, fill:true, pointRadius:2 },
+      ]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false}, tooltip:{ callbacks:{ label: ctx => ' ' + ctx.dataset.label + ': ' + Math.round(ctx.raw/10000) + '억원' } } },
+      scales: {
+        x:{ ticks:{color:TC, font:{size:11}, maxTicksLimit:12}, grid:{color:GC} },
+        y:{ ticks:{color:TC, font:{size:11}, callback:v => Math.round(v/10000)+'억'}, grid:{color:GC} }
+      }
+    }
+  });
+}
+
+function getInvYears() { return parseInt(document.getElementById('inv-years').value); }
+function getMonthlyInvest() { return parseInt(document.getElementById('monthly-invest').value); }
+
+function renderInvestChart() {
+  if (charts.invest) charts.invest.destroy();
+  const totalIn = CFG.SALE + CFG.CASH + CFG.STOCKS + CFG.PENSION + CFG.MLOAN + CFG.PLOAN;
+  const totalOut = CFG.BUY + CFG.BROKER + CFG.REMODEL + CFG.TAX + CFG.MOVE;
+  const seed = totalIn - totalOut;
+  const years = getInvYears();
+  const monthlyAdd = getMonthlyInvest();
+  const labels = Array.from({length: years+1}, (_,i) => i + '년');
+  charts.invest = new Chart(document.getElementById('investment-chart'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: SCENARIOS.map(s => ({
+        label: s.label,
+        data: computeInvestment(s.rate, years, seed, monthlyAdd).map(v => Math.round(v/10000)),
+        borderColor: s.color,
+        backgroundColor: s.color + '15',
+        tension: 0.3, fill: false, pointRadius: 2,
+        borderDash: s.rate === 0.03 ? [5,3] : [],
+      }))
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false}, tooltip:{ callbacks:{ label: ctx => ' '+ctx.dataset.label+': '+Math.round(ctx.raw/10000)+'억원' } } },
+      scales: {
+        x:{ ticks:{color:TC, font:{size:11}, maxTicksLimit:11}, grid:{color:GC} },
+        y:{ ticks:{color:TC, font:{size:11}, callback:v => Math.round(v/10000)+'억'}, grid:{color:GC} }
+      }
+    }
+  });
+}
+
+function renderBurdenChart() {
+  if (charts.burden) charts.burden.destroy();
+  const totalIn = CFG.SALE + CFG.CASH + CFG.STOCKS + CFG.PENSION + CFG.MLOAN + CFG.PLOAN;
+  const totalOut = CFG.BUY + CFG.BROKER + CFG.REMODEL + CFG.TAX + CFG.MOVE;
+  const seed = totalIn - totalOut;
+  const years = getInvYears();
+  const monthlyAdd = getMonthlyInvest();
+  const labels = Array.from({length: years+1}, (_,i) => i + '년');
+  const burdens = labels.map((_,yi) => {
+    const m = yi * 12;
+    const repay = getMonthlyPaymentAt(CFG.MLOAN, CFG.MRATE, CFG.MTERM, m) + getMonthlyPaymentAt(CFG.PLOAN, CFG.PRATE, CFG.PTERM, m);
+    const income = getIncomeAt(yi);
+    return repay > 0 ? Math.round(repay / income * 100) : 0;
+  });
+  const mod = computeInvestment(0.05, years, seed, monthlyAdd);
+  const monthlyRet = mod.map((v,i) => i === 0 ? 0 : Math.round((v - mod[i-1] - monthlyAdd*12) / 12 / 10000));
+
+  charts.burden = new Chart(document.getElementById('burden-chart'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label:'월 상환 부담률(%)', data:burdens, backgroundColor:'rgba(55,138,221,0.45)', borderColor:'#378ADD', borderWidth:1, yAxisID:'y', type:'bar' },
+        { label:'투자 월수익 (5%)', data:monthlyRet, borderColor:'#1D9E75', backgroundColor:'transparent', tension:0.3, type:'line', yAxisID:'y2', pointRadius:2 },
+      ]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false}, tooltip:{mode:'index'} },
+      scales: {
+        x:{ ticks:{color:TC, font:{size:11}, maxTicksLimit:11}, grid:{color:GC} },
+        y:{ position:'left', ticks:{color:'#378ADD', font:{size:11}, callback:v=>v+'%'}, grid:{color:GC}, title:{display:true, text:'부담률 (소득 상승 반영)', color:'#378ADD', font:{size:11}} },
+        y2:{ position:'right', ticks:{color:'#1D9E75', font:{size:11}, callback:v=>v+'만'}, grid:{display:false}, title:{display:true, text:'투자 월수익(만원)', color:'#1D9E75', font:{size:11}} },
+      }
+    }
+  });
+}
+
+function renderBurdenCards() {
+  const totalIn = CFG.SALE + CFG.CASH + CFG.STOCKS + CFG.PENSION + CFG.MLOAN + CFG.PLOAN;
+  const totalOut = CFG.BUY + CFG.BROKER + CFG.REMODEL + CFG.TAX + CFG.MOVE;
+  const seed = totalIn - totalOut;
+  const years = getInvYears();
+  const monthlyAdd = getMonthlyInvest();
+  const mp = calcMonthlyPayment(CFG.MLOAN, CFG.MRATE, CFG.MTERM);
+  const pp = calcMonthlyPayment(CFG.PLOAN, CFG.PRATE, CFG.PTERM);
+  const inv5 = computeInvestment(0.05, years, seed, monthlyAdd);
+  const finalInv = inv5[inv5.length-1];
+  const monthlyRet = (finalInv * 0.05) / 12;
+  const incomeAtPterm = getIncomeAt(CFG.PTERM);
+  const incomeAtFinal = getIncomeAt(years);
+  const afterParent = incomeAtPterm - mp;
+
+  const items = [
+    { label:'현재 상환 후 가처분', value:fmtM(CFG.INCOME-mp-pp), sub:'현재 기준', cls: (CFG.INCOME-mp-pp) > 0 ? 'green' : 'red' },
+    { label:`${CFG.PTERM}년 후 가처분`, value:fmtM(afterParent), sub:`소득 ${fmtM(incomeAtPterm)} 기준`, cls:'blue' },
+    { label:`${years}년 후 투자 자산 (5%)`, value:fmt(finalInv), sub:'중립 시나리오', cls:'' },
+    { label:`${years}년 후 투자 월수익`, value:fmtM(monthlyRet), sub:`월 소득 ${fmtM(incomeAtFinal)} 대비 ${fmtPct(monthlyRet/incomeAtFinal)}`, cls:'green' },
+  ];
+  document.getElementById('burden-cards').innerHTML = items.map(c =>
+    `<div class="card ${c.cls}"><div class="card-label">${c.label}</div><div class="card-value">${c.value}</div><div class="card-sub">${c.sub}</div></div>`
+  ).join('');
+}
+
+function renderTable() {
+  const totalIn = CFG.SALE + CFG.CASH + CFG.STOCKS + CFG.PENSION + CFG.MLOAN + CFG.PLOAN;
+  const totalOut = CFG.BUY + CFG.BROKER + CFG.REMODEL + CFG.TAX + CFG.MOVE;
+  const seed = totalIn - totalOut;
+  const years = getInvYears();
+  const monthlyAdd = getMonthlyInvest();
+  const inv5 = computeInvestment(0.05, years, seed, monthlyAdd);
+  const pension = computePension(years);
+  let rows = '';
+  for (let y = 0; y <= Math.min(years, Math.max(CFG.MTERM, CFG.PTERM)); y++) {
+    const m = y * 12;
+    const mb = getLoanBalance(CFG.MLOAN, CFG.MRATE, CFG.MTERM, m);
+    const pb = getLoanBalance(CFG.PLOAN, CFG.PRATE, CFG.PTERM, m);
+    const mp = getMonthlyPaymentAt(CFG.MLOAN, CFG.MRATE, CFG.MTERM, m);
+    const pp = getMonthlyPaymentAt(CFG.PLOAN, CFG.PRATE, CFG.PTERM, m);
+    const total = mp + pp;
+    const incomeY = getIncomeAt(y);
+    const ratio = total > 0 ? total / incomeY : 0;
+    const disposable = incomeY - total;
+    const iv = y < inv5.length ? inv5[y] : inv5[inv5.length-1];
+    const pv = y < pension.length ? pension[y] : pension[pension.length-1];
+    let badge = '';
+    if (y === 0) badge = '<span class="badge badge-blue">현재</span>';
+    else if (y === CFG.PTERM && pb <= 100) badge = '<span class="badge badge-green">부모님 완납</span>';
+    else if (y === CFG.MTERM) badge = '<span class="badge badge-green">주담대 완납</span>';
+    else if (ratio < 0.20 && y > 0 && total > 0) badge = '<span class="badge badge-green">부담 완화</span>';
+    else if (ratio > 0.45) badge = '<span class="badge badge-red">부담 높음</span>';
+    const ratioColor = ratio > 0.4 ? '#a32d2d' : ratio > 0.25 ? '#854f0b' : '#3b6d11';
+    rows += `<tr>
+      <td>${y}년차</td>
+      <td>${fmtM(incomeY)}</td>
+      <td>${fmt(mb)}</td>
+      <td>${pb > 100 ? fmt(pb) : '<span style="color:#3b6d11;font-weight:500">완납</span>'}</td>
+      <td>${fmtM(total)}</td>
+      <td style="color:${ratioColor};font-weight:500">${ratio > 0 ? fmtPct(ratio) : '—'}</td>
+      <td style="color:${disposable > 0 ? '#3b6d11' : '#a32d2d'};font-weight:500">${fmtM(disposable)}</td>
+      <td>${fmt(iv)}</td>
+      <td>${fmt(pv)}</td>
+      <td><strong>${fmt(iv + pv)}</strong></td>
+      <td>${badge}</td>
+    </tr>`;
+  }
+  document.getElementById('detail-tbody').innerHTML = rows;
+}
+
+function recalcAll() {
+  loadCfg();
+  // Sync income slider display
+  const sl = document.getElementById('sl-income');
+  if (sl) {
+    sl.value = CFG.INCOME;
+    document.getElementById('sl-income-out').textContent = Math.round(CFG.INCOME/10000);
+  }
+  renderSummaryCards();
+  renderLoanCards();
+  renderDonutCharts();
+  renderRepayChart();
+  renderInvestChart();
+  renderBurdenChart();
+  renderBurdenCards();
+  renderTable();
+}
+
+// 슬라이더 이벤트
+document.getElementById('inv-years').addEventListener('input', e => {
+  document.getElementById('inv-years-out').textContent = e.target.value;
+  updateIncomePreview();
+  renderInvestChart(); renderBurdenChart(); renderBurdenCards(); renderTable();
+});
+document.getElementById('monthly-invest').addEventListener('input', e => {
+  document.getElementById('monthly-invest-out').textContent = Math.round(e.target.value/10000);
+  renderInvestChart(); renderBurdenChart(); renderBurdenCards(); renderTable();
+});
+document.getElementById('sl-income').addEventListener('input', e => {
+  const v = +e.target.value;
+  document.getElementById('sl-income-out').textContent = Math.round(v/10000);
+  document.getElementById('cfg-income').value = v;
+  CFG.INCOME = v;
+  updateIncomePreview();
+  renderSummaryCards(); renderLoanCards(); renderBurdenChart(); renderBurdenCards(); renderTable();
+});
+document.getElementById('sl-income-growth').addEventListener('input', e => {
+  const v = +e.target.value;
+  document.getElementById('sl-income-growth-out').textContent = v.toFixed(1);
+  CFG.INCOME_GROWTH = v / 100;
+  updateIncomePreview();
+  renderSummaryCards(); renderLoanCards(); renderBurdenChart(); renderBurdenCards(); renderTable();
+});
+
+// 시나리오 탭
+document.getElementById('scenario-tabs').addEventListener('click', e => {
+  const btn = e.target.closest('.tab');
+  if (!btn) return;
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const tab = btn.dataset.tab;
+  if (charts.invest) {
+    charts.invest.data.datasets.forEach((ds, i) => {
+      ds.hidden = tab !== 'all' && String(i) !== tab;
+    });
+    charts.invest.update();
+  }
+});
+
+// 초기 실행
+loadCfg();
+recalcAll();
+</script>
+</body>
+</html>
